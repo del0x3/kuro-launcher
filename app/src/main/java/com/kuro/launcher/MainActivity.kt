@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import com.kuro.launcher.data.InstalledAppsLoader
 import com.kuro.launcher.data.LauncherPrefs
 import com.kuro.launcher.domain.AppEntry
@@ -23,6 +24,10 @@ import com.kuro.launcher.domain.RawApp
 import com.kuro.launcher.ui.AppCatalogScreen
 import com.kuro.launcher.ui.EssentialHomeScreen
 import com.kuro.launcher.ui.KuroTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
@@ -40,13 +45,15 @@ class MainActivity : ComponentActivity() {
     private var favoriteEntries by mutableStateOf<List<AppEntry>>(emptyList())
     private var groupedMode by mutableStateOf(true)
     private var clockText by mutableStateOf(formatClock())
+    private var lastReloadAtMs: Long = 0L
+    private var reloadJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         prefs = LauncherPrefs(this)
         groupedMode = prefs.groupedMode
-        reloadCatalog()
+        reloadCatalogAsync(force = true)
 
         setContent {
             KuroTheme {
@@ -58,7 +65,9 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         clockText = formatClock()
-        reloadCatalog()
+        if (rawApps.isEmpty() || System.currentTimeMillis() - lastReloadAtMs >= RESUME_RELOAD_COOLDOWN_MS) {
+            reloadCatalogAsync(force = false)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -88,7 +97,7 @@ class MainActivity : ComponentActivity() {
 
             val packageReceiver = object : BroadcastReceiver() {
                 override fun onReceive(context: Context?, intent: Intent?) {
-                    reloadCatalog()
+                    reloadCatalogAsync(force = true)
                 }
             }
             val packageFilter = IntentFilter().apply {
@@ -116,10 +125,8 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        BackHandler(enabled = true) {
-            if (currentScreen == LauncherScreen.CATALOG) {
-                currentScreen = LauncherScreen.ESSENTIAL
-            }
+        BackHandler(enabled = currentScreen == LauncherScreen.CATALOG) {
+            currentScreen = LauncherScreen.ESSENTIAL
         }
 
         when (currentScreen) {
@@ -162,9 +169,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun reloadCatalog() {
-        rawApps = InstalledAppsLoader.load(this)
-        rebuildFromRaw()
+    private fun reloadCatalogAsync(force: Boolean) {
+        if (!force && reloadJob?.isActive == true) return
+        reloadJob?.cancel()
+        val appContext = applicationContext
+        reloadJob = lifecycleScope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                InstalledAppsLoader.load(appContext)
+            }
+            lastReloadAtMs = System.currentTimeMillis()
+            rawApps = loaded
+            rebuildFromRaw()
+        }
     }
 
     private fun rebuildFromRaw() {
@@ -188,6 +204,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val RESUME_RELOAD_COOLDOWN_MS = 30_000L
         private val CLOCK_FORMATTER = DateTimeFormatter.ofPattern("HH:mm")
 
         private fun formatClock(): String = LocalTime.now().format(CLOCK_FORMATTER)
