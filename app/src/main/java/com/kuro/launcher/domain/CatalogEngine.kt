@@ -108,7 +108,7 @@ object CatalogEngine {
             useDefaultFavoritesIfUnset = useDefaultFavoritesIfUnset
         ).toSet()
 
-        return rawApps
+        val mapped = rawApps
             .distinctBy { it.packageName }
             .map { raw ->
                 val alias = aliases[raw.packageName].orEmpty().trim()
@@ -123,7 +123,33 @@ object CatalogEngine {
                     isHidden = raw.packageName in hiddenPackages
                 )
             }
+
+        val duplicateVisibleNames = mapped
+            .filter { !it.isHidden }
+            .groupingBy { it.displayName.lowercase() }
+            .eachCount()
+            .filterValues { it > 1 }
+            .keys
+
+        return mapped
+            .map { entry ->
+                if (!entry.isHidden &&
+                    entry.alias.isBlank() &&
+                    entry.displayName.lowercase() in duplicateVisibleNames
+                ) {
+                    entry.copy(alias = "${entry.label} · ${vendorTag(entry.packageName)}")
+                } else {
+                    entry
+                }
+            }
             .sortedBy { it.displayName.lowercase() }
+    }
+
+    private fun vendorTag(packageName: String): String = when {
+        packageName.startsWith("com.google.") -> "Google"
+        packageName.startsWith("com.samsung.") || packageName.startsWith("com.sec.") -> "Samsung"
+        packageName.startsWith("com.android.") -> "System"
+        else -> packageName.substringAfterLast('.').replaceFirstChar { it.uppercase() }
     }
 
     fun resolveFavoriteOrder(

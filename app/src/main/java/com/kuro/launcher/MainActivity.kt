@@ -4,7 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.os.BatteryManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -13,9 +12,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import com.kuro.launcher.data.InstalledAppsLoader
@@ -23,7 +20,6 @@ import com.kuro.launcher.data.LauncherPrefs
 import com.kuro.launcher.domain.AppEntry
 import com.kuro.launcher.domain.CatalogEngine
 import com.kuro.launcher.domain.RawApp
-import com.kuro.launcher.domain.SemanticGroup
 import com.kuro.launcher.ui.AppCatalogScreen
 import com.kuro.launcher.ui.EssentialHomeScreen
 import com.kuro.launcher.ui.KuroTheme
@@ -44,14 +40,12 @@ class MainActivity : ComponentActivity() {
     private var favoriteEntries by mutableStateOf<List<AppEntry>>(emptyList())
     private var groupedMode by mutableStateOf(true)
     private var clockText by mutableStateOf(formatClock())
-    private var batteryPercent by mutableIntStateOf(-1)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         prefs = LauncherPrefs(this)
         groupedMode = prefs.groupedMode
-        batteryPercent = readBatteryPercent()
         reloadCatalog()
 
         setContent {
@@ -64,7 +58,6 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         clockText = formatClock()
-        batteryPercent = readBatteryPercent()
         reloadCatalog()
     }
 
@@ -75,37 +68,21 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun LauncherRoot() {
-        val receiverState = remember { mutableStateOf(0) }
         DisposableEffect(Unit) {
-            val systemReceiver = object : BroadcastReceiver() {
+            val timeReceiver = object : BroadcastReceiver() {
                 override fun onReceive(context: Context?, intent: Intent?) {
-                    when (intent?.action) {
-                        Intent.ACTION_BATTERY_CHANGED -> {
-                            val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-                            val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
-                            if (level >= 0 && scale > 0) {
-                                batteryPercent = (level * 100) / scale
-                            }
-                        }
-                        Intent.ACTION_TIME_TICK,
-                        Intent.ACTION_TIME_CHANGED,
-                        Intent.ACTION_TIMEZONE_CHANGED -> {
-                            clockText = formatClock()
-                        }
-                    }
-                    receiverState.value++
+                    clockText = formatClock()
                 }
             }
-            val systemFilter = IntentFilter().apply {
-                addAction(Intent.ACTION_BATTERY_CHANGED)
+            val timeFilter = IntentFilter().apply {
                 addAction(Intent.ACTION_TIME_TICK)
                 addAction(Intent.ACTION_TIME_CHANGED)
                 addAction(Intent.ACTION_TIMEZONE_CHANGED)
             }
             ContextCompat.registerReceiver(
                 this@MainActivity,
-                systemReceiver,
-                systemFilter,
+                timeReceiver,
+                timeFilter,
                 ContextCompat.RECEIVER_NOT_EXPORTED
             )
 
@@ -128,8 +105,14 @@ class MainActivity : ComponentActivity() {
             )
 
             onDispose {
-                runCatching { unregisterReceiver(systemReceiver) }
-                runCatching { unregisterReceiver(packageReceiver) }
+                try {
+                    unregisterReceiver(timeReceiver)
+                } catch (_: Exception) {
+                }
+                try {
+                    unregisterReceiver(packageReceiver)
+                } catch (_: Exception) {
+                }
             }
         }
 
@@ -142,7 +125,6 @@ class MainActivity : ComponentActivity() {
         when (currentScreen) {
             LauncherScreen.ESSENTIAL -> EssentialHomeScreen(
                 favorites = favoriteEntries,
-                batteryPercent = batteryPercent,
                 clockText = clockText,
                 onLaunchApp = { entry -> InstalledAppsLoader.launch(this, entry) },
                 onOpenCatalog = { currentScreen = LauncherScreen.CATALOG }
@@ -203,12 +185,6 @@ class MainActivity : ComponentActivity() {
             favoriteOrder = favoriteOrder,
             useDefaultFavoritesIfUnset = useDefaults
         )
-    }
-
-    private fun readBatteryPercent(): Int {
-        val manager = getSystemService(BATTERY_SERVICE) as? BatteryManager ?: return -1
-        val prop = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-        return prop.takeIf { it in 0..100 } ?: -1
     }
 
     companion object {

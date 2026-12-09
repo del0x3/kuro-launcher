@@ -7,6 +7,11 @@
         tools:ignore="QueryAllPackagesPermission" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
 
+    <queries>
+        <package android:name="com.kuro.lite" />
+        <provider android:authorities="com.kuro.lite.allowedapps" />
+    </queries>
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"

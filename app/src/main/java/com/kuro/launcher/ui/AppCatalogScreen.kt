@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -108,29 +111,48 @@ fun AppCatalogScreen(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        Box(modifier = Modifier.fillMaxWidth()) {
-            if (query.isEmpty()) {
-                Text(
-                    text = "Search",
-                    color = KuroPalette.AshDim,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Light
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                if (query.isEmpty()) {
+                    Text(
+                        text = "Search",
+                        color = KuroPalette.AshDim,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Light
+                    )
+                }
+                BasicTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    textStyle = TextStyle(
+                        color = KuroPalette.WashiWhite,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Normal
+                    ),
+                    cursorBrush = SolidColor(KuroPalette.WashiWhite),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 10.dp)
                 )
             }
-            BasicTextField(
-                value = query,
-                onValueChange = { query = it },
-                singleLine = true,
-                textStyle = TextStyle(
-                    color = KuroPalette.WashiWhite,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Normal
-                ),
-                cursorBrush = SolidColor(KuroPalette.WashiWhite),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 10.dp)
-            )
+            if (query.isNotEmpty()) {
+                Text(
+                    text = "×",
+                    color = KuroPalette.AshMuted,
+                    fontSize = 20.sp,
+                    modifier = Modifier
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { query = "" }
+                        )
+                        .padding(start = 12.dp, bottom = 10.dp)
+                )
+            }
         }
         Box(
             modifier = Modifier
@@ -145,9 +167,19 @@ fun AppCatalogScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            if (grouped != null) {
+            if (filtered.isEmpty() && query.isNotBlank()) {
+                item(key = "empty_search") {
+                    Text(
+                        text = "No matching apps",
+                        color = KuroPalette.AshMuted,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Light,
+                        modifier = Modifier.padding(top = 18.dp)
+                    )
+                }
+            } else if (grouped != null) {
                 grouped.forEach { (group, entries) ->
                     item(key = "header_${group.name}") {
                         Text(
@@ -236,7 +268,7 @@ private fun CatalogAppRow(
                 onClick = onTap,
                 onLongClick = onLongPress
             )
-            .padding(vertical = 4.dp),
+            .padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -302,6 +334,8 @@ private fun AppActionsDialog(
                     value = aliasInput,
                     onValueChange = { aliasInput = it },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { onSaveAlias(aliasInput) }),
                     textStyle = TextStyle(
                         color = KuroPalette.WashiWhite,
                         fontSize = 16.sp
@@ -382,15 +416,28 @@ private fun AppActionsDialog(
                 }
             }
 
-            Text(
-                text = if (app.isHidden) "Unhide app" else "Hide app",
-                color = KuroPalette.AshMuted,
-                fontSize = 14.sp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onToggleHidden)
-                    .padding(vertical = 4.dp)
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (app.isHidden) "Unhide app" else "Hide app",
+                    color = KuroPalette.AshMuted,
+                    fontSize = 14.sp,
+                    modifier = Modifier
+                        .clickable(onClick = onToggleHidden)
+                        .padding(vertical = 4.dp)
+                )
+                Text(
+                    text = "Close",
+                    color = KuroPalette.AshDim,
+                    fontSize = 14.sp,
+                    modifier = Modifier
+                        .clickable(onClick = onDismiss)
+                        .padding(vertical = 4.dp)
+                )
+            }
         }
     }
 }

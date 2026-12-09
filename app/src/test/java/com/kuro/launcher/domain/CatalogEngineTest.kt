@@ -111,4 +111,37 @@ class CatalogEngineTest {
         )
         assertEquals(listOf("com.kuro.lite"), favs.map { it.packageName })
     }
+
+    @Test
+    fun `disambiguates duplicate labels without overriding custom aliases`() {
+        val dupRaw = listOf(
+            RawApp("com.google.android.apps.messaging", "Main", "Messages"),
+            RawApp("com.samsung.android.messaging", "Main", "Messages")
+        )
+        val autoDisambiguated = CatalogEngine.buildCatalog(
+            rawApps = dupRaw,
+            aliases = emptyMap(),
+            customGroups = emptyMap(),
+            favoriteOrder = emptyList(),
+            hiddenPackages = emptySet(),
+            useDefaultFavoritesIfUnset = false
+        )
+        assertEquals(
+            listOf("Messages · Google", "Messages · Samsung"),
+            autoDisambiguated.map { it.displayName }
+        )
+
+        val withCustomAlias = CatalogEngine.buildCatalog(
+            rawApps = dupRaw,
+            aliases = mapOf("com.google.android.apps.messaging" to "SMS"),
+            customGroups = emptyMap(),
+            favoriteOrder = emptyList(),
+            hiddenPackages = emptySet(),
+            useDefaultFavoritesIfUnset = false
+        )
+        assertEquals(
+            listOf("Messages", "SMS"),
+            withCustomAlias.map { it.displayName }
+        )
+    }
 }

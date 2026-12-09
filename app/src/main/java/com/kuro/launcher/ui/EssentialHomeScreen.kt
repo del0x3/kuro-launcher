@@ -25,7 +25,6 @@ import com.kuro.launcher.domain.AppEntry
 @Composable
 fun EssentialHomeScreen(
     favorites: List<AppEntry>,
-    batteryPercent: Int,
     clockText: String,
     onLaunchApp: (AppEntry) -> Unit,
     onOpenCatalog: () -> Unit
@@ -37,26 +36,13 @@ fun EssentialHomeScreen(
             .systemBarsPadding()
             .padding(horizontal = 32.dp, vertical = 28.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "KURO 黒",
-                color = KuroPalette.WashiWhite,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Light,
-                letterSpacing = 4.sp
-            )
-            Text(
-                text = if (batteryPercent >= 0) "$batteryPercent%" else "",
-                color = KuroPalette.AshMuted,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Normal,
-                letterSpacing = 1.sp
-            )
-        }
+        Text(
+            text = "KURO 黒",
+            color = KuroPalette.WashiWhite,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Light,
+            letterSpacing = 4.sp
+        )
 
         Box(
             modifier = Modifier
