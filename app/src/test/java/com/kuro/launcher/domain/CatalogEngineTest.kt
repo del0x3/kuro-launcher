@@ -116,7 +116,9 @@ class CatalogEngineTest {
     fun `disambiguates duplicate labels without overriding custom aliases`() {
         val dupRaw = listOf(
             RawApp("com.google.android.apps.messaging", "Main", "Messages"),
-            RawApp("com.samsung.android.messaging", "Main", "Messages")
+            RawApp("com.samsung.android.messaging", "Main", "Messages"),
+            RawApp("com.bitwarden.authenticator", "Main", "Authenticator"),
+            RawApp("com.azure.authenticator", "Main", "Authenticator")
         )
         val autoDisambiguated = CatalogEngine.buildCatalog(
             rawApps = dupRaw,
@@ -127,7 +129,12 @@ class CatalogEngineTest {
             useDefaultFavoritesIfUnset = false
         )
         assertEquals(
-            listOf("Messages · Google", "Messages · Samsung"),
+            listOf(
+                "Authenticator · Bitwarden",
+                "Authenticator · Microsoft",
+                "Messages · Google",
+                "Messages · Samsung"
+            ),
             autoDisambiguated.map { it.displayName }
         )
 
@@ -140,7 +147,12 @@ class CatalogEngineTest {
             useDefaultFavoritesIfUnset = false
         )
         assertEquals(
-            listOf("Messages", "SMS"),
+            listOf(
+                "Authenticator · Bitwarden",
+                "Authenticator · Microsoft",
+                "Messages",
+                "SMS"
+            ),
             withCustomAlias.map { it.displayName }
         )
     }

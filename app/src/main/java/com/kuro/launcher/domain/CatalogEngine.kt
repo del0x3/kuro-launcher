@@ -168,6 +168,8 @@ object CatalogEngine {
     private fun vendorTag(packageName: String): String = when {
         packageName.startsWith("com.google.") -> "Google"
         packageName.startsWith("com.samsung.") || packageName.startsWith("com.sec.") -> "Samsung"
+        packageName.startsWith("com.bitwarden.") -> "Bitwarden"
+        packageName.startsWith("com.azure.") -> "Microsoft"
         packageName.startsWith("com.android.") -> "System"
         else -> packageName.substringAfterLast('.').replaceFirstChar { it.uppercase() }
     }
