@@ -11,6 +11,7 @@ import com.kuro.launcher.domain.RawApp
 object InstalledAppsLoader {
 
     private val ALLOWED_APPS_URI: Uri = Uri.parse("content://com.kuro.lite.allowedapps/allowed")
+    private val TOP_APPS_URI: Uri = Uri.parse("content://com.kuro.lite.allowedapps/top")
 
     fun load(context: Context): List<RawApp> {
         val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? LauncherApps
@@ -48,6 +49,26 @@ object InstalledAppsLoader {
             }
         } catch (_: Exception) {
             null
+        }
+    }
+
+    fun loadTopAppCountsFromKuroLite(context: Context): Map<String, Int> {
+        return try {
+            context.contentResolver.query(TOP_APPS_URI, null, null, null, null)?.use { cursor ->
+                val result = mutableMapOf<String, Int>()
+                val pkgIdx = cursor.getColumnIndex("package_name")
+                val countIdx = cursor.getColumnIndex("launch_count")
+                if (pkgIdx >= 0 && countIdx >= 0) {
+                    while (cursor.moveToNext()) {
+                        val pkg = cursor.getString(pkgIdx) ?: continue
+                        val count = cursor.getInt(countIdx)
+                        if (pkg.isNotBlank() && count > 0) result[pkg] = count
+                    }
+                }
+                result
+            } ?: emptyMap()
+        } catch (_: Exception) {
+            emptyMap()
         }
     }
 

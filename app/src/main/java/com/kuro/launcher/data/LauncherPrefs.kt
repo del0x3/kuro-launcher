@@ -76,6 +76,19 @@ class LauncherPrefs(context: Context) {
         prefs.edit().putStringSet(KEY_HIDDEN_PACKAGES, updated).apply()
     }
 
+    fun recordLaunch(packageName: String) {
+        val key = LAUNCH_PREFIX + packageName
+        val next = prefs.getInt(key, 0) + 1
+        prefs.edit().putInt(key, next).apply()
+    }
+
+    fun getLaunchCounts(packages: Iterable<String>): Map<String, Int> = buildMap {
+        for (pkg in packages) {
+            val count = prefs.getInt(LAUNCH_PREFIX + pkg, 0)
+            if (count > 0) put(pkg, count)
+        }
+    }
+
     companion object {
         private const val PREFS_NAME = "kuro_launcher_prefs"
         private const val KEY_GROUPED_MODE = "grouped_mode"
@@ -84,6 +97,7 @@ class LauncherPrefs(context: Context) {
         private const val KEY_HIDDEN_PACKAGES = "hidden_packages"
         private const val ALIAS_PREFIX = "alias_"
         private const val GROUP_PREFIX = "group_"
+        private const val LAUNCH_PREFIX = "launch_"
         private const val PIPE = "|"
     }
 }

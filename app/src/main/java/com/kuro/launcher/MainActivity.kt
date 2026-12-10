@@ -45,6 +45,7 @@ class MainActivity : ComponentActivity() {
     private var favoriteEntries by mutableStateOf<List<AppEntry>>(emptyList())
     private var groupedMode by mutableStateOf(true)
     private var clockText by mutableStateOf(formatClock())
+    private var kuroTopCounts by mutableStateOf<Map<String, Int>>(emptyMap())
     private var lastReloadAtMs: Long = 0L
     private var reloadJob: Job? = null
 
@@ -133,7 +134,7 @@ class MainActivity : ComponentActivity() {
             LauncherScreen.ESSENTIAL -> EssentialHomeScreen(
                 favorites = favoriteEntries,
                 clockText = clockText,
-                onLaunchApp = { entry -> InstalledAppsLoader.launch(this, entry) },
+                onLaunchApp = { entry -> launchAndTrack(entry) },
                 onOpenCatalog = { currentScreen = LauncherScreen.CATALOG }
             )
             LauncherScreen.CATALOG -> AppCatalogScreen(
@@ -145,7 +146,7 @@ class MainActivity : ComponentActivity() {
                 },
                 onBackHome = { currentScreen = LauncherScreen.ESSENTIAL },
                 onLaunchApp = { entry ->
-                    InstalledAppsLoader.launch(this, entry)
+                    launchAndTrack(entry)
                     currentScreen = LauncherScreen.ESSENTIAL
                 },
                 onRenameApp = { entry, newAlias ->
@@ -169,16 +170,23 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun launchAndTrack(entry: AppEntry) {
+        prefs.recordLaunch(entry.packageName)
+        InstalledAppsLoader.launch(this, entry)
+        rebuildFromRaw()
+    }
+
     private fun reloadCatalogAsync(force: Boolean) {
         if (!force && reloadJob?.isActive == true) return
         reloadJob?.cancel()
         val appContext = applicationContext
         reloadJob = lifecycleScope.launch {
-            val loaded = withContext(Dispatchers.IO) {
-                InstalledAppsLoader.load(appContext)
+            val (loaded, topCounts) = withContext(Dispatchers.IO) {
+                InstalledAppsLoader.load(appContext) to InstalledAppsLoader.loadTopAppCountsFromKuroLite(appContext)
             }
             lastReloadAtMs = System.currentTimeMillis()
             rawApps = loaded
+            kuroTopCounts = topCounts
             rebuildFromRaw()
         }
     }
@@ -195,11 +203,16 @@ class MainActivity : ComponentActivity() {
             hiddenPackages = prefs.getHiddenPackages(),
             useDefaultFavoritesIfUnset = useDefaults
         )
+        val mergedCounts = mutableMapOf<String, Int>()
+        kuroTopCounts.forEach { (pkg, c) -> mergedCounts[pkg] = (mergedCounts[pkg] ?: 0) + c }
+        prefs.getLaunchCounts(packages).forEach { (pkg, c) -> mergedCounts[pkg] = (mergedCounts[pkg] ?: 0) + c }
+
         catalogEntries = entries
-        favoriteEntries = CatalogEngine.favorites(
+        favoriteEntries = CatalogEngine.resolveHomeEntries(
             entries = entries,
-            favoriteOrder = favoriteOrder,
-            useDefaultFavoritesIfUnset = useDefaults
+            launchCounts = mergedCounts,
+            customFavorites = favoriteOrder,
+            favoritesCustomized = prefs.favoritesCustomized
         )
     }
 

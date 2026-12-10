@@ -144,4 +144,43 @@ class CatalogEngineTest {
             withCustomAlias.map { it.displayName }
         )
     }
+
+    @Test
+    fun `resolveHomeEntries keeps 4 prefix slots, dynamic top 5th, and kuro lite 6th`() {
+        val homeRaw = listOf(
+            RawApp("org.telegram.messenger", "Main", "Telegram"),
+            RawApp("com.openai.chatgpt", "Main", "ChatGPT"),
+            RawApp("com.discord", "Main", "Discord"),
+            RawApp("com.bitwarden.authenticator", "Main", "Bitwarden Authenticator"),
+            RawApp("com.ftband.mono", "Main", "monobank"),
+            RawApp("com.bereal.ft", "Main", "BeReal"),
+            RawApp("com.kuro.lite", "Main", "KURO Lite")
+        )
+        val entries = CatalogEngine.buildCatalog(
+            rawApps = homeRaw,
+            aliases = emptyMap(),
+            customGroups = emptyMap(),
+            favoriteOrder = emptyList(),
+            hiddenPackages = emptySet(),
+            useDefaultFavoritesIfUnset = true
+        )
+
+        val resolved = CatalogEngine.resolveHomeEntries(
+            entries = entries,
+            launchCounts = mapOf("org.telegram.messenger" to 50, "com.bereal.ft" to 12, "com.ftband.mono" to 4),
+            customFavorites = emptyList(),
+            favoritesCustomized = false
+        )
+        assertEquals(
+            listOf(
+                "org.telegram.messenger",
+                "com.openai.chatgpt",
+                "com.discord",
+                "com.bitwarden.authenticator",
+                "com.bereal.ft",
+                "com.kuro.lite"
+            ),
+            resolved.map { it.packageName }
+        )
+    }
 }

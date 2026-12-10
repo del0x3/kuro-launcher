@@ -4,14 +4,34 @@ object CatalogEngine {
 
     const val MAX_FAVORITES = 7
 
-    val defaultFavoritesOrder: List<String> = listOf(
+    val pinnedHomePrefix: List<String> = listOf(
         "org.telegram.messenger",
-        "com.samsung.android.dialer",
-        "com.sec.android.app.camera",
-        "com.ftband.mono",
-        "com.google.android.calendar",
-        "com.kuro.lite"
+        "com.openai.chatgpt",
+        "com.discord",
+        "com.bitwarden.authenticator"
     )
+
+    const val PINNED_HOME_SUFFIX = "com.kuro.lite"
+
+    private val excludedDynamicPackages = setOf(
+        "com.android.settings",
+        "com.android.vending",
+        "com.android.systemui",
+        "com.kuro.launcher",
+        "com.sec.android.app.launcher",
+        "com.google.android.permissioncontroller",
+        "com.android.permissioncontroller"
+    )
+
+    private val fallbackDynamicOrder: List<String> = listOf(
+        "com.ftband.mono",
+        "com.sec.android.app.camera",
+        "com.google.android.calendar",
+        "com.samsung.android.dialer"
+    )
+
+    val defaultFavoritesOrder: List<String> =
+        pinnedHomePrefix + listOf("com.ftband.mono", PINNED_HOME_SUFFIX)
 
     private val communicationPackages = setOf(
         "org.telegram.messenger",
@@ -178,6 +198,43 @@ object CatalogEngine {
             favoriteOrder
         }
         return order.distinct().mapNotNull { byPackage[it] }.take(MAX_FAVORITES)
+    }
+
+    fun resolveHomeEntries(
+        entries: List<AppEntry>,
+        launchCounts: Map<String, Int>,
+        customFavorites: List<String>,
+        favoritesCustomized: Boolean
+    ): List<AppEntry> {
+        if (favoritesCustomized) {
+            return favorites(entries, customFavorites, useDefaultFavoritesIfUnset = false)
+        }
+        val visibleByPkg = entries.filter { !it.isHidden }.associateBy { it.packageName }
+        val fixedSet = pinnedHomePrefix.toSet() + PINNED_HOME_SUFFIX
+
+        val prefix = pinnedHomePrefix.mapNotNull { visibleByPkg[it] }
+        val candidates = entries.filter { entry ->
+            !entry.isHidden &&
+                entry.packageName !in fixedSet &&
+                entry.packageName !in excludedDynamicPackages
+        }
+        val dynamicFifth = candidates
+            .maxWithOrNull(
+                compareBy<AppEntry> { launchCounts[it.packageName] ?: 0 }
+                    .thenByDescending { pkg ->
+                        val idx = fallbackDynamicOrder.indexOf(pkg.packageName)
+                        if (idx >= 0) fallbackDynamicOrder.size - idx else -1
+                    }
+                    .thenByDescending { -it.displayName.lowercase().hashCode() }
+            )
+            ?: candidates.firstOrNull { (launchCounts[it.packageName] ?: 0) > 0 }
+        val suffix = visibleByPkg[PINNED_HOME_SUFFIX]
+
+        return buildList {
+            addAll(prefix)
+            if (dynamicFifth != null) add(dynamicFifth)
+            if (suffix != null) add(suffix)
+        }
     }
 
     fun filterCatalog(
